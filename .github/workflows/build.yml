@@ -68,6 +68,9 @@ jobs:
               haxelib path "$lib" >/dev/null 2>&1 || haxelib install "$lib" --quiet || true
             done
           fi
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            haxelib run lime rebuild mac || true
+          fi
           haxelib run lime setup flixel -y || true
           haxelib run lime setup -y || true
 
