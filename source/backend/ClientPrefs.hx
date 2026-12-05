@@ -40,11 +40,11 @@ import states.TitleState;
 	public var psychScriptsOnVSliceSongs:Bool = true;
 	public var stickerTransition:Bool = true; //V-Slice's stickers when going from a song back to the menus
 	public var naughtyness:Bool = true; //if off, the results screen shows the tamer version of some animations
-	public var lowQuality:Bool = false;
+    public var lowQuality:Bool = false;
 	public var shaders:Bool = true;
-	public var textureQuality:String = 'Full'; //"Half": big images are sent to the GPU at half their size (see backend.TextureQuality)
+	public var textureQuality:String = 'Half'; //"Half": big images are sent to the GPU at half their size (see backend.TextureQuality)
 	public var cacheOnGPU:Bool = #if !switch false #else true #end; // GPU Caching made by Raltyro
-	public var framerate:Int = 60;
+	public var framerate:Int = 120;
 	public var windowMode:String = 'Windowed';
 	public var sharpness:Null<Int> = 0;
 	public var supersampling:String = 'Off'; //the game drawn bigger than the window and shrunk to it, like DSR (see backend.Supersampling)
@@ -307,11 +307,10 @@ class ClientPrefs {
 		#if (!html5 && !switch)
 		FlxG.autoPause = ClientPrefs.data.autoPause;
 
-		if(FlxG.save.data.framerate == null) {
+if(FlxG.save.data.framerate == null) {
 			final refreshRate:Int = FlxG.stage.application.window.displayMode.refreshRate;
-			// (60 on phones: their screens go to 120 Hz and more, twice the drawing for a graphics card that has less to give, and the heat
-			// and battery that come with it. It can be raised in the options)
-			data.framerate = #if mobile 60 #else Std.int(FlxMath.bound(refreshRate, 60, 240)) #end;
+			// Cap default auto-detected desktop framerate at 120 to avoid iGPU frame-time spikes on 240Hz+ panels
+			data.framerate = #if mobile 60 #else Std.int(FlxMath.bound(refreshRate, 60, 120)) #end;
 		}
 		#end
 
