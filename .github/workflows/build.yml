@@ -47,7 +47,7 @@ jobs:
           haxelib install hscript-iris --quiet
           haxelib install tjson --quiet
           haxelib install hxdiscord_rpc --quiet
-          haxelib install hxvlc --skip-dependencies --quiet
+          haxelib install hxvlc 2.0.1 --skip-dependencies --quiet
           haxelib git flxanimate https://github.com/Dot-Stuff/flxanimate --quiet
           haxelib git linc_luajit https://github.com/superpowers04/linc_luajit.git --quiet
           haxelib git funkin.vis https://github.com/FunkinCrew/funkVis --quiet
