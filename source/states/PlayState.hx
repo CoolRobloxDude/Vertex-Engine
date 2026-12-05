@@ -3052,7 +3052,7 @@ stagesFunc(function(stage:BaseStage) stage.openSubState(SubState));
 	// Where the song really is right now. The music's own time only moves when the sound system takes another block of the song
 	// (every 20 to 100 ms on phones, about 23 ms on a computer), and stays still in between: a press judged by it was off by up to
 	// a whole block, a Bad or a Shit for a press right on time (V-Slice adds the time since it last moved, `getTimeWithDelta()`)
-	var lastMusicTime:Float = -1;
+var lastMusicTime:Float = -1;
 	var lastMusicStamp:Float = 0;
 	public function musicTime():Float
 	{
@@ -3067,34 +3067,46 @@ stagesFunc(function(stage:BaseStage) stage.openSubState(SubState));
 			lastMusicStamp = now;
 			return raw;
 		}
-		// (a block is never this long: past it, the music stopped for some reason, and its own time is the right one)
-		return raw + Math.min(now - lastMusicStamp, 250) * playbackRate;
+		// Clamp elapsed audio-block extrapolation to 60ms so stopped/stalled streams don't run away
+		return raw + Math.min(now - lastMusicStamp, 60) * playbackRate;
 	}
 
 	function resyncVocals():Void
 	{
-		if(finishTimer != null) return;
-
-		trace('resynced vocals at ' + Math.floor(Conductor.songPosition));
+		if(finishTimer != null || FlxG.sound.music == null) return;
 
 		FlxG.sound.music.play();
 		#if FLX_PITCH FlxG.sound.music.pitch = playbackRate; #end
-		Conductor.songPosition = FlxG.sound.music.time + Conductor.offset;
 
+		var baseTime:Float = FlxG.sound.music.time;
+		lastMusicTime = baseTime;
+		lastMusicStamp = haxe.Timer.stamp() * 1000;
+		Conductor.songPosition = baseTime + Conductor.offset;
+
+		var driftThreshold:Float = 25 * playbackRate;
 		var checkVocals = [vocals, opponentVocals];
 		for (voc in checkVocals)
 		{
+			if(voc == null) continue;
 			// (each by its own length: a song can have only the opponent's vocals, and the player's being empty paused them for good)
-			if (FlxG.sound.music.time < voc.length - 20)
+			if (baseTime < voc.length - 20)
 			{
-				voc.time = FlxG.sound.music.time - vocalOffsetOf(voc);
+				var targetVocTime:Float = Math.max(0, baseTime - vocalOffsetOf(voc));
 				#if FLX_PITCH voc.pitch = playbackRate; #end
-				voc.play();
+				if(!voc.playing)
+				{
+					voc.time = targetVocTime;
+					voc.play();
+				}
+				else if(Math.abs(voc.time - targetVocTime) > driftThreshold)
+				{
+					voc.time = targetVocTime;
+				}
 			}
 			else voc.pause();
 		}
+		followMainVoices();
 	}
-
 	/**
 	 * How many milliseconds ahead of the instrumental the player's and the opponent's vocals are (V-Slice's `playerVoicesOffset` and
 	 * `opponentVoicesOffset`, set by scripts through `PlayState.instance.vocals`).
@@ -3114,6 +3126,9 @@ stagesFunc(function(stage:BaseStage) stage.openSubState(SubState));
 
 	override public function update(elapsed:Float)
 	{
+		if (elapsed < 0) elapsed = 0;
+		else if (elapsed > 0.05) elapsed = 0.05; // Clamp lag spikes (max ~20 FPS equivalent delta)
+
 		backend.FrameProfile.start(); //(the parts of a frame, for the test tool's --perf)
 		#if DISCORD_ALLOWED updateDiscordScore(elapsed); #end
 		if (ClientPrefs.data.smoothHealthBar)
@@ -3357,16 +3372,22 @@ stagesFunc(function(stage:BaseStage) stage.openSubState(SubState));
 			updateIconsPosition();
 		}
 
-		if (startedCountdown && !paused)
+if (startedCountdown && !paused)
 		{
 			Conductor.songPosition += elapsed * 1000 * playbackRate;
-			if (Conductor.songPosition >= Conductor.offset)
+			if (Conductor.songPosition >= Conductor.offset && FlxG.sound.music != null && FlxG.sound.music.playing)
 			{
-				var heard:Float = musicTime();
-				Conductor.songPosition = FlxMath.lerp(heard + Conductor.offset, Conductor.songPosition, Math.exp(-elapsed * 5));
-				var timeDiff:Float = Math.abs((heard + Conductor.offset) - Conductor.songPosition);
-				if (timeDiff > 1000 * playbackRate)
-					Conductor.songPosition = Conductor.songPosition + 1000 * FlxMath.signOf(timeDiff);
+				var targetPos:Float = musicTime() + Conductor.offset;
+				var signedDiff:Float = targetPos - Conductor.songPosition;
+				if (Math.abs(signedDiff) > 120 * playbackRate)
+				{
+					Conductor.songPosition = targetPos;
+				}
+				else
+				{
+					var lerpAlpha:Float = 1.0 - Math.exp(-elapsed * 18.0);
+					Conductor.songPosition += signedDiff * FlxMath.bound(lerpAlpha, 0, 1);
+				}
 			}
 		}
 
@@ -3603,15 +3624,14 @@ stagesFunc(function(stage:BaseStage) stage.openSubState(SubState));
             moveSustainsToTheirCamera();
         }
 
-        if (camHUD != null) {
-            keepNoteCamerasUnderHud();
-            if (camSus != null) copyHudCamera(camSus);
-            if (camLanes != null) copyHudCamera(camLanes);
+if (camHUD != null) {
+            if (FlxG.cameras.list.length > 5) keepNoteCamerasUnderHud();
+            if (camLanes != null && (showLaneUnderlay || otherLaneUnderlay)) copyHudCamera(camLanes);
+            if (camSus != null && susCameraInUse) copyHudCamera(camSus);
             if (camHUDUnder != null)
             {
-                copyHudCamera(camHUDUnder);
-                // (empty while the long notes are on the HUD's: not drawn then. A turned camera costs the graphics card more to cut)
-                if (!susCameraInUse) camHUDUnder.visible = false;
+                if (susCameraInUse) copyHudCamera(camHUDUnder);
+                else camHUDUnder.visible = false;
             }
         }
 		keepOverlayOnTop();
