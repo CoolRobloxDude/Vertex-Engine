@@ -42,7 +42,17 @@ jobs:
           haxelib install lime --quiet
           haxelib install openfl --quiet
           haxelib install flixel --quiet
+          haxelib install flixel-addons --quiet
+          haxelib install flixel-ui --quiet
+          haxelib install flixel-tools --quiet
+          haxelib install hscript --quiet
+          haxelib install hscript-ex --quiet
           haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git --quiet
+          haxelib git funkin.vis https://github.com/FunkinCrew/funkVis --quiet
+          haxelib git hxCodec https://github.com/polybiusproxy/hxCodec --quiet
+          haxelib git linc_luajit https://github.com/nebulastream/linc_luajit --quiet
+          haxelib git faxe https://github.com/asheshambasta/faxe --quiet
+          haxelib git extension-webm https://github.com/KadeDev/extension-webm --quiet
           haxelib run lime setup flixel -y || true
 
       - name: Build platform executable
