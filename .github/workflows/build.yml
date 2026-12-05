@@ -1,0 +1,60 @@
+name: Multi-Platform Build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows
+            os: windows-latest
+            cmd: lime build windows
+            artifact: export/release/windows/bin
+          - target: mac
+            os: macos-latest
+            cmd: lime build mac
+            artifact: export/release/mac/bin
+          - target: linux
+            os: ubuntu-latest
+            cmd: lime build linux
+            artifact: export/release/linux/bin
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Haxe
+        uses: haxe/setup-haxe@v1
+        with:
+          haxe-version: "4.3.6"
+
+      - name: Install Haxe dependencies
+        shell: bash
+        run: |
+          haxelib setup ~/haxelib
+          haxelib install lime --quiet
+          haxelib install openfl --quiet
+          haxelib install flixel --quiet
+          haxelib run lime setup flixel -y || true
+
+      - name: Build platform executable
+        shell: bash
+        run: |
+          haxelib run ${{ matrix.cmd }}
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VertexEngine-${{ matrix.target }}
+          path: ${{ matrix.artifact }}
