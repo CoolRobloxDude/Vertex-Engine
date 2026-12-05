@@ -42,6 +42,7 @@ jobs:
           haxelib install lime --quiet
           haxelib install openfl --quiet
           haxelib install flixel --quiet
+          haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git --quiet
           haxelib run lime setup flixel -y || true
 
       - name: Build platform executable
